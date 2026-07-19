@@ -28,8 +28,6 @@ The pipeline was proven on the **Krea 2: styles (wildcards txt)** Reddit post by
 - **1** public Google Doc catalog produced
 - **171/173** Drive image passes systematically audited via vision analysis
 
-**Result**: https://docs.google.com/document/d/10Biwe_655FMreozhQaQ97Q0cnViOl48aY--gRlIUfTs/edit
-
 ### What the Output Looks Like
 
 Each style entry in the final Google Doc follows this format. Here are the first 10 entries rendered:
