@@ -32,82 +32,99 @@ The pipeline was proven on the **Krea 2: styles (wildcards txt)** Reddit post by
 
 ### What the Output Looks Like
 
-Each style entry in the final Google Doc follows this format:
+Each style entry in the final Google Doc follows this format. Here are the first 10 entries rendered:
+
+---
 
 ```
 ### 1. Anime Style
 [subject], modern anime style, clean digital line art, vibrant cel-shaded colors,
 expressive large eyes, soft gradient shading, sharp outlines, high detail
 
-[inline image from Drive PNG]
+▸ [inline image from Drive PNG — ID: 1Ah8ceexdpZchHCW_I7209xKwrJg3LXXy]
+
+### 2. Ghibli Style
+[subject], Studio Ghibli style, hand-painted watercolor backgrounds, soft warm lighting
+
+▸ [inline image from Drive PNG — ID: 1XI_OSWkaYXp3pPjsne_n_PR4tXngyeaW]
+
+### 3. 70s Anime
+[subject], retro 1970s anime style, grainy film-cel look, muted earthy color palette
+
+▸ [inline image from Drive PNG — ID: 15Rf_oy-1Et2CvqLAC1a3KCOrrm2xife9]
 ```
 
-### Example Doc Entry (Rendered)
+**Component breakdown:**
 
-Here's how style entries appear in the final Google Doc:
-
-![Style Entry Example](https://drive.google.com/uc?export=download&id=1-YCU_MFm3Y2HFKM0DLMWx2BQPAe8OofQ)
-
-| Component | Description | Source |
-|-----------|-------------|--------|
-| **Number + Name** | `### N. Style Name` | Parsed from reference Google Doc |
-| **Prompt** | Full trigger phrase with `[subject]` placeholder | Extracted from reference doc or generated |
-| **Image** | Inline Drive image inserted automatically | Drive file ID in markdown `![alt](url)` |
-| **Alt text** | Unused but set to Drive URL for debugging | Same as image URL |
+| Component | Format | Example |
+|-----------|--------|---------|
+| **Heading** | `### N. Style Name` | `### 1. Anime Style` |
+| **Prompt** | `[subject], style description, ...` | `[subject], modern anime style, clean digital line art...` |
+| **Image** | `![alt](https://drive.google.com/uc?export=download&id=FILE_ID)` | Markdown image link → Docs renders as inline image |
+| **Spacing** | Blank line between each entry | — |
 
 ### Sample JSON Mapping
 
 ```json
 {
-  "1": ["Anime Style", "FILE_ID", "modern anime style, clean digital line art..."],
-  "2": ["Ghibli Style", "FILE_ID", "Studio Ghibli style, hand-painted backgrounds..."],
-  "3": ["70s Anime", "FILE_ID", "retro 1970s anime style, grainy film-cel look..."]
+  "1": ["Anime Style", "1Ah8ceexdpZchHCW_I7209xKwrJg3LXXy", "modern anime style, clean digital line art, vibrant cel-shaded colors, expressive large eyes"],
+  "2": ["Ghibli Style", "1XI_OSWkaYXp3pPjsne_n_PR4tXngyeaW", "Studio Ghibli style, hand-painted watercolor backgrounds, soft warm lighting"],
+  "3": ["70s Anime", "15Rf_oy-1Et2CvqLAC1a3KCOrrm2xife9", "retro 1970s anime style, grainy film-cel look, muted earthy color palette"]
 }
 ```
 
-The mapping JSON is the pipeline's intermediate artifact — it connects the Drive image ID to the style name and prompt, which feeds directly into the Google Doc markdown builder.
+The mapping JSON is the pipeline's intermediate artifact — it connects Drive image IDs to style names and prompts, feeding directly into the Google Doc markdown builder.
+
+### Markdown → Doc Rendering
+
+When `GOOGLEDOCS_UPDATE_DOCUMENT_MARKDOWN` receives the markdown:
+
+![Markdown to Docs Pipeline](https://drive.google.com/uc?export=download&id=1Bd81kpsIB1PFM31NwoclYOt6FFdmy3kT)
+
+The raw markdown from `output_doc.md` is pushed as a single payload. The Docs API:
+1. Parses `### N. Name` as heading level 3
+2. Converts `![alt](url)` to `insertInlineImage` operations
+3. Preserves text formatting and line breaks
 
 ## 🔄 Workflow Diagram
 
 ```mermaid
-flowchart TB
-    subgraph Phase1["Phase 1: Reddit Extraction"]
-        A[Reddit Post URL] --> B{Extract Links}
-        B --> C[Post Metadata + Comments]
-        B --> D[Pastebin Raw Styles]
-        B --> E[Google Drive Folder ID]
-        B --> F[Google Doc Prompts]
+flowchart LR
+    subgraph P1[Phase 1]
+        direction TB
+        A[Reddit Post] --> B[Extract Links]
+        B --> C[Pastebin]
+        B --> D[Drive Folder]
+        B --> E[Google Doc]
     end
 
-    subgraph Phase2["Phase 2: Drive Audit"]
-        E --> G[GOOGLEDRIVE_FIND_FILE]
-        G --> H[Inventory: 303 PNGs with IDs]
-        H --> I[Build uc?export=download URLs]
-        I --> J[vision_analyze batches of 4]
-        J --> K[Classified Style Labels]
+    subgraph P2[Phase 2]
+        direction TB
+        D --> F[GOOGLEDRIVE_FIND_FILE]
+        F --> G[Inventory CSV]
+        G --> H[vision_analyze]
+        H --> I[Style Labels]
     end
 
-    subgraph Phase3["Phase 3: Style Mapping"]
-        D --> L[Parse 143 Styles]
-        F --> L
-        K --> M{Cross-Reference}
-        L --> M
-        M --> N[Style-to-ImageID Mapping JSON]
+    subgraph P3[Phase 3]
+        direction TB
+        C --> J[Parse Styles]
+        E --> J
+        I --> K[Cross-Reference]
+        J --> K
+        K --> L[Mapping JSON]
     end
 
-    subgraph Phase4["Phase 4: Doc Publication"]
-        N --> O[scripts/doc_markdown.py]
-        O --> P[Local output_doc.md]
-        N --> Q[GOOGLEDOCS_CREATE_DOCUMENT]
-        Q --> R[GOOGLEDOCS_UPDATE_DOCUMENT_MARKDOWN]
-        R --> S[GOOGLEDOCS_UPDATE_DOCUMENT_SECTION_MARKDOWN]
-        S --> T[Public Google Doc Catalog]
+    subgraph P4[Phase 4]
+        direction TB
+        L --> M[Build Markdown]
+        M --> N[GOOGLEDOCS_UPDATE]
+        N --> O[Public Doc]
+        L --> P[doc_markdown.py]
+        P --> Q[output_doc.md]
     end
 
-    style Phase1 fill:#e1f5fe,stroke:#0288d1
-    style Phase2 fill:#e8f5e9,stroke:#388e3c
-    style Phase3 fill:#fff3e0,stroke:#f57c00
-    style Phase4 fill:#f3e5f5,stroke:#7b1fa2
+    P1 --> P2 --> P3 --> P4
 ```
 
 ### Phase Details
